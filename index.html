@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Shooter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #0a0a2a;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: white;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            height: 100vh;
+            max-height: 600px;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: black;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .ui-element {
+            position: absolute;
+            padding: 5px 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 5px;
+        }
+
+        #score {
+            top: 10px;
+            left: 10px;
+        }
+
+        #lives {
+            top: 10px;
+            right: 10px;
+        }
+
+        #health-container {
+            top: 50px;
+            left: 10px;
+            width: 200px;
+            height: 20px;
+            background-color: rgba(255, 0, 0, 0.5);
+            border: 2px solid white;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        #health-bar {
+            height: 100%;
+            width: 100%;
+            background-color: #00ff00;
+            transition: width 0.3s;
+        }
+
+        .powerup-status {
+            right: 10px;
+            font-size: 14px;
+            padding: 3px 8px;
+        }
+
+        #shield-status {
+            top: 50px;
+            background-color: rgba(0, 255, 255, 0.3);
+        }
+
+        #rapid-status {
+            top: 75px;
+            background-color: rgba(255, 255, 0, 0.3);
+        }
+
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            display: none;
+        }
+
+        #game-over h1 {
+            color: #ff0000;
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        #final-score {
+            font-size: 32px;
+            margin-bottom: 30px;
+        }
+
+        #restart-btn {
+            pointer-events: auto;
+            padding: 10px 20px;
+            background-color: #00aa00;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #restart-btn:hover {
+            background-color: #00cc00;
+        }
+
+        .touch-controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            pointer-events: none;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background-color: rgba(0, 100, 255, 0.5);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 5px;
+            color: white;
+            font-size: 24px;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .fire-btn {
+            background-color: rgba(255, 0, 0, 0.5);
+        }
+
+        .burst-btn {
+            background-color: rgba(0, 255, 0, 0.5);
+        }
+
+        #movement-controls {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left . right"
+                ". down .";
+        }
+
+        #up {
+            grid-area: up;
+        }
+
+        #left {
+            grid-area: left;
+        }
+
+        #down {
+            grid-area: down;
+        }
+
+        #right {
+            grid-area: right;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <div id="ui-container">
+            <div id="score" class="ui-element">Score: 0</div>
+            <div id="lives" class="ui-element">Lives: 3</div>
+            <div id="health-container" class="ui-element">
+                <div id="health-bar"></div>
+            </div>
+            <div id="shield-status" class="ui-element powerup-status">Shield Active!</div>
+            <div id="rapid-status" class="ui-element powerup-status">Rapid Fire!</div>
+
+            <div id="game-over">
+                <h1>GAME OVER</h1>
+                <div id="final-score">Final Score: 0</div>
+                <button id="restart-btn">RESTART</button>
+            </div>
+        </div>
+
+        <div class="touch-controls">
+            <div id="movement-controls" class="control-group">
+                <div id="up" class="control-btn">↑</div>
+                <div id="left" class="control-btn">←</div>
+                <div id="down" class="control-btn">↓</div>
+                <div id="right" class="control-btn">→</div>
+            </div>
+
+            <div class="control-group">
+                <div id="burst-btn" class="control-btn burst-btn">BURST</div>
+                <div id="fire-btn" class="control-btn fire-btn">FIRE</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game constants and variables
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let scale = 1;
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+        // UI elements
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const healthBar = document.getElementById('health-bar');
+        const shieldStatus = document.getElementById('shield-status');
+        const rapidStatus = document.getElementById('rapid-status');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreElement = document.getElementById('final-score');
+        const restartBtn = document.getElementById('restart-btn');
+
+        // Set canvas size based on device
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            scale = Math.min(canvas.width / 800, canvas.height / 600);
+
+            // Show/hide touch controls based on device
+            document.querySelector('.touch-controls').style.display = isMobile ? 'flex' : 'none';
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Colors
+        const BLACK = '#000000';
+        const WHITE = '#FFFFFF';
+        const RED = '#FF3232';
+        const GREEN = '#32FF32';
+        const BLUE = '#3296FF';
+        const YELLOW = '#FFFF00';
+        const PURPLE = '#B446FF';
+        const CYAN = '#00FFFF';
+
+        // Game state
+        let game = {
+            player: null,
+            bullets: [],
+            enemies: [],
+            powerups: [],
+            stars: [],
+            explosions: [],
+            score: 0,
+            gameOver: false,
+            lastTime: 0,
+            keys: {},
+            touchState: {
+                up: false,
+                down: false,
+                left: false,
+                right: false
+            }
+        };
+
+        // Player class
+        class Player {
+            constructor() {
+                this.width = 50 * scale;
+                this.height = 40 * scale;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - this.height - (20 * scale);
+                this.speed = 5 * scale;
+                this.color = BLUE;
+                this.shootCooldown = 0;
+                this.health = 500;
+                this.maxHealth = 500;
+                this.lives = 3;
+                this.rapidFire = false;
+                this.rapidTimer = 0;
+                this.shieldActive = false;
+                this.shieldTimer = 0;
+            }
+
+            draw() {
+                // Draw ship
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2, this.y);
+                ctx.lineTo(this.x, this.y + this.height);
+                ctx.lineTo(this.x + this.width, this.y + this.height);
+                ctx.closePath();
+                ctx.fill();
+
+                // Draw engine glow
+                const glowSize = Math.random() * 5 * scale + 5 * scale;
+                ctx.fillStyle = YELLOW;
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2 - (10 * scale), this.y + this.height);
+                ctx.lineTo(this.x + this.width / 2, this.y + this.height + glowSize);
+                ctx.lineTo(this.x + this.width / 2 + (10 * scale), this.y + this.height);
+                ctx.closePath();
+                ctx.fill();
+
+                // Draw shield if active
+                if (this.shieldActive) {
+                    const shieldRadius = Math.max(this.width, this.height) + (5 * scale);
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width / 2, this.y + this.height / 2, shieldRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(100, 200, 255, 0.3)';
+                    ctx.fill();
+                }
+            }
+
+            move(dx, dy) {
+                this.x = Math.max(0, Math.min(canvas.width - this.width, this.x + dx * this.speed));
+                this.y = Math.max(0, Math.min(canvas.height - this.height, this.y + dy * this.speed));
+            }
+
+            update() {
+                if (this.shootCooldown > 0) {
+                    this.shootCooldown--;
+                }
+
+                if (this.rapidFire) {
+                    this.rapidTimer--;
+                    if (this.rapidTimer <= 0) {
+                        this.rapidFire = false;
+                        rapidStatus.style.display = 'none';
+                    }
+                }
+
+                // Update shield timer
+                if (this.shieldActive) {
+                    this.shieldTimer--;
+                    if (this.shieldTimer <= 0) {
+                        this.shieldActive = false;
+                        shieldStatus.style.display = 'none';
+                    }
+                }
+            }
+
+            // Activate shield power-up
+            activateShield(duration = 500) {
+                this.shieldActive = true;
+                this.shieldTimer = duration;
+                shieldStatus.style.display = 'block';
+                playSound('powerup');
+            }
+
+            // Normal single bullet shoot
+            shoot() {
+                if (this.shootCooldown === 0) {
+                    game.bullets.push(new Bullet(this.x + this.width / 2, this.y, scale));
+                    this.shootCooldown = this.rapidFire ? 5 : 15;
+                    playSound('shoot');
+                    return true;
+                }
+                return false;
+            }
+
+            // Burst fire: 10 bullets at once
+            burstShoot() {
+                for (let i = 0; i < 10; i++) {
+                    game.bullets.push(new Bullet(this.x + this.width / 2, this.y - i * (10 * scale), scale));
+                }
+                playSound('shoot');
+            }
+        }
+
+        // Bullet class
+        class Bullet {
+            constructor(x, y, scale) {
+                this.x = x;
+                this.y = y;
+                this.radius = 4 * scale;
+                this.speed = 7 * scale;
+                this.color = GREEN;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            move() {
+                this.y -= this.speed;
+            }
+
+            offScreen() {
+                return this.y < 0;
+            }
+        }
+
+        // Enemy class
+        class Enemy {
+            constructor(scale) {
+                this.width = 40 * scale;
+                this.height = 40 * scale;
+                this.x = Math.random() * (canvas.width - this.width - 40 * scale) + 20 * scale;
+                this.y = Math.random() * -100 * scale - 40 * scale;
+                this.speed = (Math.random() * 2 + 1) * scale;
+                this.color = RED;
+                this.direction = Math.random() > 0.5 ? 1 : -1;
+                this.oscillationSpeed = Math.random() * 1 + 0.5;
+                this.oscillationTime = 0;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                ctx.fillStyle = PURPLE;
+                ctx.fillRect(
+                    this.x + (5 * scale),
+                    this.y + (5 * scale),
+                    this.width - (10 * scale),
+                    this.height - (10 * scale)
+                );
+            }
+
+            move(timeDelta) {
+                this.y += this.speed;
+                this.oscillationTime += timeDelta * 0.001 * this.oscillationSpeed;
+                this.x += Math.sin(this.oscillationTime) * this.direction * (2 * scale);
+            }
+
+            offScreen() {
+                return this.y > canvas.height;
+            }
+
+            collidesWith(bullet) {
+                return (
+                    this.x < bullet.x &&
+                    this.x + this.width > bullet.x &&
+                    this.y < bullet.y &&
+                    this.y + this.height > bullet.y
+                );
+            }
+
+            collidesWithPlayer(player) {
+                return (
+                    this.x < player.x + player.width &&
+                    this.x + this.width > player.x &&
+                    this.y < player.y + player.height &&
+                    this.y + this.height > player.y
+                );
+            }
+        }
+
+        // Power-up class
+        class PowerUp {
+            constructor(scale) {
+                this.width = 30 * scale;
+                this.height = 30 * scale;
+                this.x = Math.random() * (canvas.width - this.width - 40 * scale) + 20 * scale;
+                this.y = Math.random() * -100 * scale - 40 * scale;
+                this.speed = 2.0 * scale;
+                this.type = ["shield", "rapid_fire", "health"][Math.floor(Math.random() * 3)];
+                this.colors = {
+                    "shield": CYAN,
+                    "rapid_fire": YELLOW,
+                    "health": GREEN
+                };
+            }
+
+            draw() {
+                ctx.fillStyle = this.colors[this.type];
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Draw a symbol based on power-up type
+                ctx.fillStyle = WHITE;
+                if (this.type === "shield") {
+                    ctx.beginPath();
+                    ctx.arc(
+                        this.x + this.width / 2,
+                        this.y + this.height / 2,
+                        8 * scale,
+                        0,
+                        Math.PI * 2
+                    );
+                    ctx.strokeStyle = WHITE;
+                    ctx.lineWidth = 2 * scale;
+                    ctx.stroke();
+                } else if (this.type === "rapid_fire") {
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + this.width / 2, this.y + (8 * scale));
+                    ctx.lineTo(this.x + (8 * scale), this.y + this.height - (8 * scale));
+                    ctx.lineTo(this.x + this.width - (8 * scale), this.y + this.height - (8 * scale));
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (this.type === "health") {
+                    ctx.fillRect(
+                        this.x + (8 * scale),
+                        this.y + (8 * scale),
+                        this.width - (16 * scale),
+                        this.height - (16 * scale)
+                    );
+                }
+            }
+
+            move() {
+                this.y += this.speed;
+            }
+
+            offScreen() {
+                return this.y > canvas.height;
+            }
+
+            collidesWithPlayer(player) {
+                return (
+                    this.x < player.x + player.width &&
+                    this.x + this.width > player.x &&
+                    this.y < player.y + player.height &&
+                    this.y + this.height > player.y
+                );
+            }
+        }
+
+        // Star background class
+        class Star {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 1.5 * scale + 0.5 * scale;
+                this.speed = Math.random() * scale + 0.5 * scale;
+                this.brightness = Math.floor(Math.random() * 105) + 150;
+            }
+
+            draw() {
+                const brightness = this.brightness;
+                ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            move() {
+                this.y += this.speed;
+                if (this.y > canvas.height) {
+                    this.y = 0;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+        }
+
+        // Explosion class
+        class Explosion {
+            constructor(x, y, scale) {
+                this.x = x;
+                this.y = y;
+                this.radius = 5 * scale;
+                this.maxRadius = 30 * scale;
+                this.growthRate = 2 * scale;
+                this.color = YELLOW;
+                this.alpha = 1;
+            }
+
+            draw() {
+                if (this.radius < this.maxRadius) {
+                    this.radius += this.growthRate;
+                } else {
+                    this.alpha -= 0.05;
+                }
+
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            isDone() {
+                return this.alpha <= 0;
+            }
+        }
+
+        // Sound effects
+        function playSound(type) {
+            // In a real implementation, you would play actual sound files here
+            console.log(`Playing sound: ${type}`);
+        }
+
+        // Initialize game
+        function initGame() {
+            game.player = new Player();
+            game.bullets = [];
+            game.enemies = [];
+            game.powerups = [];
+            game.stars = [];
+            game.explosions = [];
+            game.score = 0;
+            game.gameOver = false;
+
+            // Create stars
+            for (let i = 0; i < 100; i++) {
+                game.stars.push(new Star());
+            }
+
+            // Update UI
+            scoreElement.textContent = `Score: ${game.score}`;
+            livesElement.textContent = `Lives: ${game.player.lives}`;
+            healthBar.style.width = '100%';
+            shieldStatus.style.display = 'none';
+            rapidStatus.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+        }
+
+        // Update game state
+        function updateGame(timeDelta) {
+            if (game.gameOver) return;
+
+            game.player.update();
+
+            // Update bullets
+            for (let i = game.bullets.length - 1; i >= 0; i--) {
+                const bullet = game.bullets[i];
+                bullet.move();
+                if (bullet.offScreen()) {
+                    game.bullets.splice(i, 1);
+                }
+            }
+
+            // Update enemies
+            for (let i = game.enemies.length - 1; i >= 0; i--) {
+                const enemy = game.enemies[i];
+                enemy.move(timeDelta);
+
+                if (enemy.offScreen()) {
+                    game.enemies.splice(i, 1);
+                    continue;
+                }
+
+                // Check collision with bullets
+                for (let j = game.bullets.length - 1; j >= 0; j--) {
+                    const bullet = game.bullets[j];
+                    if (enemy.collidesWith(bullet)) {
+                        game.explosions.push(new Explosion(
+                            enemy.x + enemy.width / 2,
+                            enemy.y + enemy.height / 2,
+                            scale
+                        ));
+                        game.enemies.splice(i, 1);
+                        game.bullets.splice(j, 1);
+                        game.score += 10;
+                        scoreElement.textContent = `Score: ${game.score}`;
+                        playSound('explosion');
+                        break;
+                    }
+                }
+
+                // Check collision with player
+                if (enemy.collidesWithPlayer(game.player)) {
+                    if (!game.player.shieldActive) {
+                        game.player.health -= 50;
+                        healthBar.style.width = `${(game.player.health / game.player.maxHealth) * 100}%`;
+
+                        if (game.player.health <= 0) {
+                            game.player.lives -= 1;
+                            livesElement.textContent = `Lives: ${game.player.lives}`;
+                            game.player.health = game.player.maxHealth;
+                            healthBar.style.width = '100%';
+
+                            if (game.player.lives <= 0) {
+                                game.gameOver = true;
+                                finalScoreElement.textContent = `Final Score: ${game.score}`;
+                                gameOverScreen.style.display = 'flex';
+                            }
+                        }
+                    }
+
+                    game.explosions.push(new Explosion(
+                        enemy.x + enemy.width / 2,
+                        enemy.y + enemy.height / 2,
+                        scale
+                    ));
+                    game.enemies.splice(i, 1);
+                    playSound('explosion');
+                }
+            }
+
+            // Update power-ups
+            for (let i = game.powerups.length - 1; i >= 0; i--) {
+                const powerup = game.powerups[i];
+                powerup.move();
+
+                if (powerup.offScreen()) {
+                    game.powerups.splice(i, 1);
+                    continue;
+                }
+
+                // Check collision with player
+                if (powerup.collidesWithPlayer(game.player)) {
+                    if (powerup.type === "shield") {
+                        game.player.activateShield(500);
+                    } else if (powerup.type === "rapid_fire") {
+                        game.player.rapidFire = true;
+                        game.player.rapidTimer = 500;
+                        rapidStatus.style.display = 'block';
+                    } else if (powerup.type === "health") {
+                        game.player.health = Math.min(game.player.maxHealth, game.player.health + 100);
+                        healthBar.style.width = `${(game.player.health / game.player.maxHealth) * 100}%`;
+                    }
+
+                    game.powerups.splice(i, 1);
+                }
+            }
+
+            // Update explosions
+            for (let i = game.explosions.length - 1; i >= 0; i--) {
+                const explosion = game.explosions[i];
+                explosion.draw();
+                if (explosion.isDone()) {
+                    game.explosions.splice(i, 1);
+                }
+            }
+
+            // Update stars
+            for (const star of game.stars) {
+                star.move();
+            }
+
+            // Spawn enemies randomly
+            if (Math.random() < 0.02) {
+                game.enemies.push(new Enemy(scale));
+            }
+
+            // Spawn power-ups randomly
+            if (Math.random() < 0.005) {
+                game.powerups.push(new PowerUp(scale));
+            }
+        }
+
+        // Draw everything
+        function drawGame() {
+            // Clear canvas
+            ctx.fillStyle = BLACK;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw stars
+            for (const star of game.stars) {
+                star.draw();
+            }
+
+            // Draw player
+            game.player.draw();
+
+            // Draw bullets
+            for (const bullet of game.bullets) {
+                bullet.draw();
+            }
+
+            // Draw enemies
+            for (const enemy of game.enemies) {
+                enemy.draw();
+            }
+
+            // Draw power-ups
+            for (const powerup of game.powerups) {
+                powerup.draw();
+            }
+
+            // Draw explosions
+            for (const explosion of game.explosions) {
+                explosion.draw();
+            }
+        }
+
+        // Handle keyboard input
+        function handleInput(timeDelta) {
+            if (game.gameOver) return;
+
+            let dx = 0, dy = 0;
+
+            // Keyboard controls
+            if (game.keys['ArrowLeft']) dx -= 1;
+            if (game.keys['ArrowRight']) dx += 1;
+            if (game.keys['ArrowUp']) dy -= 1;
+            if (game.keys['ArrowDown']) dy += 1;
+
+            // Touch controls
+            if (game.touchState.left) dx -= 1;
+            if (game.touchState.right) dx += 1;
+            if (game.touchState.up) dy -= 1;
+            if (game.touchState.down) dy += 1;
+
+            // Apply movement
+            game.player.move(dx, dy);
+
+            // Auto-shoot if space is pressed
+            if (game.keys[' '] || game.keys['Spacebar']) {
+                game.player.shoot();
+            }
+        }
+
+        // Game loop
+        function gameLoop(timestamp) {
+            if (!game.lastTime) game.lastTime = timestamp;
+            const timeDelta = timestamp - game.lastTime;
+            game.lastTime = timestamp;
+
+            handleInput(timeDelta);
+            updateGame(timeDelta);
+            drawGame();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            game.keys[e.key] = true;
+
+            // Burst shoot with spacebar
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                if (!game.gameOver) {
+                    game.player.burstShoot();
+                }
+            }
+
+            // Restart game with R key
+            if (e.key === 'r' || e.key === 'R') {
+                if (game.gameOver) {
+                    initGame();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            game.keys[e.key] = false;
+        });
+
+        // Touch controls
+        if (isMobile) {
+            const touchButtons = {
+                'up': document.getElementById('up'),
+                'down': document.getElementById('down'),
+                'left': document.getElementById('left'),
+                'right': document.getElementById('right'),
+                'fire': document.getElementById('fire-btn'),
+                'burst': document.getElementById('burst-btn')
+            };
+
+            // Add touch event listeners to control buttons
+            for (const [direction, element] of Object.entries(touchButtons)) {
+                element.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+
+                    if (direction === 'fire') {
+                        game.player.shoot();
+                    } else if (direction === 'burst') {
+                        game.player.burstShoot();
+                    } else {
+                        game.touchState[direction] = true;
+                    }
+                });
+
+                element.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+
+                    if (['up', 'down', 'left', 'right'].includes(direction)) {
+                        game.touchState[direction] = false;
+                    }
+                });
+            }
+        }
+
+        // Restart button
+        restartBtn.addEventListener('click', () => {
+            initGame();
+        });
+
+        // Start the game
+        initGame();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+
+</html>
